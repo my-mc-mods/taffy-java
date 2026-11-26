@@ -429,6 +429,14 @@ public final class TaffyStyle {
     public TaffyStyle() {
     }
 
+    public static Builder builder() {
+        return new Builder(new TaffyStyle());
+    }
+
+    public Builder toBuilder() {
+        return new Builder(this.copy());
+    }
+
     /**
      * Creates a deep copy of this Style
      */
@@ -609,5 +617,174 @@ public final class TaffyStyle {
     public String toString() {
         return "Style{display=" + display + ", position=" + position +
                ", flexDirection=" + flexDirection + ", flexWrap=" + flexWrap + "}";
+    }
+
+    public static final class Builder {
+        private final TaffyStyle style;
+
+        private Builder(TaffyStyle style) {
+            this.style = style;
+        }
+
+        public Builder display(TaffyDisplay display) {
+            style.display = display;
+            return this;
+        }
+
+        public Builder position(TaffyPosition position) {
+            style.position = position;
+            return this;
+        }
+
+        public Builder direction(TaffyDirection direction) {
+            style.direction = direction;
+            return this;
+        }
+
+        public Builder boxSizing(BoxSizing boxSizing) {
+            style.boxSizing = boxSizing;
+            return this;
+        }
+
+        public Builder size(TaffySize<TaffyDimension> size) {
+            style.size = size;
+            return this;
+        }
+
+        public Builder size(float width, float height) {
+            return size(new TaffySize<>(TaffyDimension.length(width), TaffyDimension.length(height)));
+        }
+
+        public Builder minSize(TaffySize<TaffyDimension> minSize) {
+            style.minSize = minSize;
+            return this;
+        }
+
+        public Builder minSize(float width, float height) {
+            return minSize(new TaffySize<>(TaffyDimension.length(width), TaffyDimension.length(height)));
+        }
+
+        public Builder maxSize(TaffySize<TaffyDimension> maxSize) {
+            style.maxSize = maxSize;
+            return this;
+        }
+
+        public Builder maxSize(float width, float height) {
+            return maxSize(new TaffySize<>(TaffyDimension.length(width), TaffyDimension.length(height)));
+        }
+
+        public Builder margin(TaffyRect<LengthPercentageAuto> margin) {
+            style.margin = margin;
+            return this;
+        }
+
+        public Builder margin(float value) {
+            return margin(TaffyRect.all(LengthPercentageAuto.length(value)));
+        }
+
+        public Builder padding(TaffyRect<LengthPercentage> padding) {
+            style.padding = padding;
+            return this;
+        }
+
+        public Builder padding(float value) {
+            return padding(TaffyRect.all(LengthPercentage.length(value)));
+        }
+
+        public Builder border(TaffyRect<LengthPercentage> border) {
+            style.border = border;
+            return this;
+        }
+
+        public Builder border(float value) {
+            return border(TaffyRect.all(LengthPercentage.length(value)));
+        }
+
+        public Builder gap(TaffySize<LengthPercentage> gap) {
+            style.gap = gap;
+            return this;
+        }
+
+        public Builder gap(float row, float column) {
+            return gap(new TaffySize<>(LengthPercentage.length(column), LengthPercentage.length(row)));
+        }
+
+        public Builder flexDirection(FlexDirection flexDirection) {
+            style.flexDirection = flexDirection;
+            return this;
+        }
+
+        public Builder flexWrap(FlexWrap flexWrap) {
+            style.flexWrap = flexWrap;
+            return this;
+        }
+
+        public Builder justifyContent(AlignContent justifyContent) {
+            style.justifyContent = justifyContent;
+            return this;
+        }
+
+        public Builder alignItems(AlignItems alignItems) {
+            style.alignItems = alignItems;
+            return this;
+        }
+
+        public Builder alignSelf(AlignItems alignSelf) {
+            style.alignSelf = alignSelf;
+            return this;
+        }
+
+        public Builder alignContent(AlignContent alignContent) {
+            style.alignContent = alignContent;
+            return this;
+        }
+
+        public Builder flex(float grow) {
+            style.flex(grow);
+            return this;
+        }
+
+        public Builder flexGrow(float flexGrow) {
+            style.flexGrow = flexGrow;
+            return this;
+        }
+
+        public Builder flexShrink(float flexShrink) {
+            style.flexShrink = flexShrink;
+            return this;
+        }
+
+        public Builder flexBasis(TaffyDimension flexBasis) {
+            style.flexBasis = flexBasis;
+            return this;
+        }
+
+        public Builder flexBasis(float length) {
+            return flexBasis(TaffyDimension.length(length));
+        }
+
+        public Builder gridTemplateColumns(List<TrackSizingFunction> gridTemplateColumns) {
+            style.gridTemplateColumns = new ArrayList<>(gridTemplateColumns);
+            return this;
+        }
+
+        public Builder gridTemplateRows(List<TrackSizingFunction> gridTemplateRows) {
+            style.gridTemplateRows = new ArrayList<>(gridTemplateRows);
+            return this;
+        }
+
+        public Builder aspectRatio(float aspectRatio) {
+            style.aspectRatio = aspectRatio;
+            return this;
+        }
+
+        public Builder overflow(TaffyPoint<Overflow> overflow) {
+            style.overflow = overflow;
+            return this;
+        }
+
+        public TaffyStyle build() {
+            return style.copy();
+        }
     }
 }
