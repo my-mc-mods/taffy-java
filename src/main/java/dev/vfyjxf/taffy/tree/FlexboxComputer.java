@@ -218,7 +218,7 @@ public class FlexboxComputer {
             List<NodeId> children = tree.getChildrenInternal(node);
             for (int order = 0; order < children.size(); order++) {
                 NodeId child = children.get(order);
-                if (tree.getStyle(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
+                if (tree.getStyleInternal(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
                     tree.setUnroundedLayout(child, Layout.withOrder(order));
                     layoutComputer.performChildLayout(
                         child,
@@ -366,7 +366,7 @@ public class FlexboxComputer {
         List<NodeId> children = tree.getChildrenInternal(node);
         for (int order = 0; order < children.size(); order++) {
             NodeId child = children.get(order);
-            if (tree.getStyle(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
+            if (tree.getStyleInternal(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
                 tree.setUnroundedLayout(child, Layout.withOrder(order));
                 layoutComputer.performChildLayout(
                     child,
@@ -388,7 +388,7 @@ public class FlexboxComputer {
         FloatSize contentSize = FloatSize.zero();
 
         for (NodeId childId : tree.getChildrenInternal(node)) {
-            TaffyStyle childStyle = tree.getStyle(childId);
+            TaffyStyle childStyle = tree.getStyleInternal(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;
 
             Layout childLayout = tree.getUnroundedLayout(childId);
@@ -416,7 +416,7 @@ public class FlexboxComputer {
 
         int order = 0;
         for (NodeId childId : tree.getChildrenInternal(node)) {
-            TaffyStyle childStyle = tree.getStyle(childId);
+            TaffyStyle childStyle = tree.getStyleInternal(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE ||
                 childStyle.getPosition() == TaffyPosition.ABSOLUTE) {
                 order++;
@@ -594,7 +594,7 @@ public class FlexboxComputer {
 
         for (FlexItem item : items) {
             TaffyTree tree = layoutComputer.getTree();
-            TaffyStyle childStyle = tree.getStyle(item.nodeId);
+            TaffyStyle childStyle = tree.getStyleInternal(item.nodeId);
 
             // Parent size for child sizing
             float crossAxisParentSize = isRow ? nodeInnerSize.height : nodeInnerSize.width;
@@ -2249,7 +2249,7 @@ public class FlexboxComputer {
 
                     // If the item has an aspect ratio and its main-axis size was auto in the style,
                     // derive the main-axis size from the stretched cross size via aspect ratio.
-                    TaffyStyle childStyle = tree.getStyle(item.nodeId);
+                    TaffyStyle childStyle = tree.getStyleInternal(item.nodeId);
                     Float aspectRatio = childStyle.getAspectRatio();
                     if (aspectRatio != null && !Float.isNaN(aspectRatio)) {
                         TaffyDimension mainDimStyle = isRow ? childStyle.getSize().width : childStyle.getSize().height;
@@ -2472,7 +2472,7 @@ public class FlexboxComputer {
                 // For AR items with auto cross in style where flex resolution changed the main size,
                 // re-derive the cross from the flex-resolved main via AR. This allows the child to
                 // overflow the container when the flex-grown main produces a larger AR-derived cross.
-                TaffyStyle childStyle = tree.getStyle(item.nodeId);
+                TaffyStyle childStyle = tree.getStyleInternal(item.nodeId);
                 Float arForFinal = childStyle.getAspectRatio();
                 if (arForFinal != null && !Float.isNaN(arForFinal)) {
                     TaffyDimension crossDimStyle = isRow ? childStyle.getSize().height : childStyle.getSize().width;
@@ -2605,7 +2605,7 @@ public class FlexboxComputer {
         boolean isRow = flexDirection.isRow();
 
         for (NodeId childId : tree.getChildrenInternal(node)) {
-            TaffyStyle childStyle = tree.getStyle(childId);
+            TaffyStyle childStyle = tree.getStyleInternal(childId);
             if (childStyle.getPosition() != TaffyPosition.ABSOLUTE) continue;
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;
 

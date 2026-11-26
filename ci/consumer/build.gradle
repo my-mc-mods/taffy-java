@@ -1,0 +1,52 @@
+import org.gradle.api.attributes.Bundling
+
+plugins {
+    id 'java'
+    id 'application'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+def taffyVersion = providers.gradleProperty('taffyVersion').get()
+def taffyAll = providers.gradleProperty('taffyAll').map { it.toBoolean() }.getOrElse(false)
+def taffyRepository = providers.environmentVariable('TAFFY_REPOSITORY').get()
+
+repositories {
+    maven { url = uri(taffyRepository) }
+    if (!taffyAll) {
+        mavenCentral()
+    }
+}
+
+dependencies {
+    implementation "dev.vfyjxf:taffy:${taffyVersion}"
+}
+
+if (taffyAll) {
+    configurations.named('runtimeClasspath') {
+        attributes.attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.SHADOWED))
+    }
+}
+
+application {
+    mainClass = 'dev.vfyjxf.taffy.consumer.ConsumerSmoke'
+}
+
+tasks.named('run', JavaExec) {
+    args "dev.vfyjxf:taffy:${taffyVersion}${taffyAll ? ':all' : ''}"
+    doFirst {
+        def artifacts = configurations.runtimeClasspath.files
+        def expectedJar = "taffy-${taffyVersion}${taffyAll ? '-all' : ''}.jar"
+        if (!artifacts.any { it.name == expectedJar }) {
+            throw new GradleException("Missing ${expectedJar}; resolved: ${artifacts*.name}")
+        }
+        if (taffyAll && artifacts.any { it.name.startsWith('fastutil-') }) {
+            throw new GradleException("The all artifact must not resolve fastutil: ${artifacts*.name}")
+        }
+        logger.lifecycle("Resolved runtime artifacts: ${artifacts*.name.join(', ')}")
+    }
+}

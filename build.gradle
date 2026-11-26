@@ -1,14 +1,13 @@
 plugins {
     id 'java'
     id 'maven-publish'
+    id 'signing'
     id 'me.champeau.jmh' version '0.7.2'
     id 'com.gradleup.shadow' version '9.2.0'
-//    id "com.vanniktech.maven.publish" version "0.36.0"
-//    id 'signing'
 }
 
 group = 'dev.vfyjxf'
-version = '1.1.4'
+version = '1.2.0'
 
 repositories {
     mavenCentral()
@@ -19,6 +18,7 @@ java {
         languageVersion = JavaLanguageVersion.of(17)
     }
     withSourcesJar()
+    withJavadocJar()
 }
 
 dependencies {
@@ -82,44 +82,65 @@ publishing {
             artifactId = 'taffy'
             version = project.version
             from components.java
+
+            pom {
+                name = 'Taffy-Java'
+                description = 'A pure Java implementation of the Taffy UI layout library, supporting CSS Flexbox, Grid, and Block layout algorithms.'
+                url = 'https://github.com/vfyjxf/taffy-java'
+                licenses {
+                    license {
+                        name = 'MIT License'
+                        url = 'https://github.com/vfyjxf/taffy-java/blob/main/LICENSE'
+                        distribution = 'repo'
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'vfyjxf'
+                        name = 'vfyjxf'
+                        url = 'https://github.com/vfyjxf'
+                    }
+                }
+                scm {
+                    url = 'https://github.com/vfyjxf/taffy-java'
+                    connection = 'scm:git:https://github.com/vfyjxf/taffy-java.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/vfyjxf/taffy-java.git'
+                }
+            }
         }
     }
     repositories {
         mavenLocal()
+        if (project.hasProperty('smokeRepo')) {
+            maven {
+                name = 'smoke'
+                url = uri(project.property('smokeRepo'))
+            }
+        }
+        if (System.getenv('MAVEN_CENTRAL_USERNAME')) {
+            maven {
+                name = 'mavenCentral'
+                url = uri('https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/')
+                credentials {
+                    username = System.getenv('MAVEN_CENTRAL_USERNAME')
+                    password = System.getenv('MAVEN_CENTRAL_PASSWORD')
+                }
+            }
+        }
     }
 }
 
-//signing {
-//    useGpgCmd()
-//    required = false
-//}
+signing {
+    required = false
+    if (System.getenv('GPG_SIGNING_KEY')) {
+        useInMemoryPgpKeys(System.getenv('GPG_SIGNING_KEY'), System.getenv('GPG_SIGNING_PASSWORD'))
+        sign publishing.publications.mavenJava
+    }
+}
 
-//mavenPublishing {
-//    coordinates("dev.vfyjxf", "taffy", project.version)
-//    publishToMavenCentral()
-//    signAllPublications()
-//    pom {
-//        name = "Taffy-Java"
-//        description = "A pure Java implementation of the Taffy UI layout library, supporting CSS Flexbox, Grid, and Block layout algorithms."
-//        url = "https://github.com/vfyjxf/taffy-java"
-//        licenses {
-//            license {
-//                name = "MIT License"
-//                url = "https://github.com/vfyjxf/taffy-java/blob/main/LICENSE"
-//                distribution = "https://github.com/vfyjxf/taffy-java/blob/main/LICENSE"
-//            }
-//        }
-//        developers {
-//            developer {
-//                id = "vfyjxf"
-//                name = "vfyjxf"
-//                url = "https://github.com/vfyjxf"
-//            }
-//        }
-//        scm {
-//            url = "https://github.com/vfyjxf/taffy-java"
-//            connection = "scm:git:git://github.com/vfyjxf/taffy-java.git"
-//            developerConnection = "scm:git:ssh://git@github.com/vfyjxf/taffy-java.git"
-//        }
-//    }
-//}
+tasks.register('printVersion') {
+    description = 'Print the project version for release automation.'
+    doLast {
+        println project.version
+    }
+}

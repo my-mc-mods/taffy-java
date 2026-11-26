@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run tests
+        run: ./gradlew test
+
+      - name: Build Javadoc
+        run: ./gradlew javadoc
+
+      - name: Resolve project version
+        run: echo "TAFFY_VERSION=$(./gradlew -q printVersion)" >> "$GITHUB_ENV"
+
+      - name: Check release tag matches project version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [[ "$tag_version" != "$TAFFY_VERSION" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match project version $TAFFY_VERSION" >&2
+            exit 1
+          fi
+
+      - name: Publish to temporary Maven repository
+        run: ./gradlew publishMavenJavaPublicationToSmokeRepository -PsmokeRepo="$RUNNER_TEMP/taffy-repository"
+
+      - name: Smoke test published artifacts
+        env:
+          TAFFY_REPOSITORY: ${{ runner.temp }}/taffy-repository
+        run: |
+          ./gradlew -p ci/consumer run -PtaffyVersion="$TAFFY_VERSION"
+          ./gradlew -p ci/consumer run -PtaffyVersion="$TAFFY_VERSION" -PtaffyAll=true

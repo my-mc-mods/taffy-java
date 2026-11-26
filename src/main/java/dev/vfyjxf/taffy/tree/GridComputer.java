@@ -912,7 +912,7 @@ public class GridComputer {
             List<NodeId> children = tree.getChildrenInternal(node);
             for (int order = 0; order < children.size(); order++) {
                 NodeId child = children.get(order);
-                if (tree.getStyle(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
+                if (tree.getStyleInternal(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
                     tree.setUnroundedLayout(child, Layout.withOrder(order));
                     layoutComputer.performChildLayout(
                         child,
@@ -972,7 +972,7 @@ public class GridComputer {
         List<NodeId> children = tree.getChildrenInternal(node);
         for (int order = 0; order < children.size(); order++) {
             NodeId child = children.get(order);
-            if (tree.getStyle(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
+            if (tree.getStyleInternal(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
                 tree.setUnroundedLayout(child, Layout.withOrder(order));
                 layoutComputer.performChildLayout(
                     child,
@@ -1002,7 +1002,7 @@ public class GridComputer {
         FloatSize contentSize = FloatSize.zero();
 
         for (NodeId childId : tree.getChildrenInternal(node)) {
-            TaffyStyle childStyle = tree.getStyle(childId);
+            TaffyStyle childStyle = tree.getStyleInternal(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;
 
             Layout childLayout = tree.getUnroundedLayout(childId);
@@ -1121,7 +1121,7 @@ public class GridComputer {
 
         int order = 0;
         for (NodeId childId : tree.getChildrenInternal(node)) {
-            TaffyStyle childStyle = tree.getStyle(childId);
+            TaffyStyle childStyle = tree.getStyleInternal(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) {
                 order++;
                 continue;
@@ -4096,7 +4096,7 @@ public class GridComputer {
 
             // Re-resolve margin with track width (percentage margins are relative to grid area width)
             TaffyTree tree = layoutComputer.getTree();
-            TaffyStyle childStyle = tree.getStyle(item.nodeId);
+            TaffyStyle childStyle = tree.getStyleInternal(item.nodeId);
             TaffyRect<LengthPercentageAuto> marginStyle = childStyle.getMargin();
             FloatRect margin = Resolve.resolveRectLpaOrZero(marginStyle, trackWidth);
 
@@ -4374,7 +4374,7 @@ public class GridComputer {
         TaffyTree tree = layoutComputer.getTree();
 
         for (NodeId childId : tree.getChildrenInternal(node)) {
-            TaffyStyle childStyle = tree.getStyle(childId);
+            TaffyStyle childStyle = tree.getStyleInternal(childId);
             if (childStyle.getPosition() != TaffyPosition.ABSOLUTE) continue;
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;
 

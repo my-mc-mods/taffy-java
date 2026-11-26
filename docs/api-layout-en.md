@@ -2,7 +2,67 @@
 
 Taffy-Java is an embeddable layout engine. It is not a UI framework and does not draw anything.
 
-Its responsibility is simple: **compute the size and position of boxes** from input styles (`Style`), then provide per-node results via `Layout`.
+Its responsibility is simple: **compute the size and position of boxes** from input styles (`TaffyStyle`), then provide per-node results via `Layout`.
+
+## Quick start
+
+Gradle:
+
+```groovy
+implementation("dev.vfyjxf:taffy:1.2.0")
+```
+
+Maven:
+
+```xml
+<dependency>
+  <groupId>dev.vfyjxf</groupId>
+  <artifactId>taffy</artifactId>
+  <version>1.2.0</version>
+</dependency>
+```
+
+To avoid the `fastutil` transitive dependency, use the `all` classifier, which relocates it into the jar:
+
+```groovy
+implementation("dev.vfyjxf:taffy:1.2.0:all")
+```
+
+Minimal runnable example (Java 17):
+
+```java
+import dev.vfyjxf.taffy.geometry.TaffySize;
+import dev.vfyjxf.taffy.style.AvailableSpace;
+import dev.vfyjxf.taffy.style.TaffyDisplay;
+import dev.vfyjxf.taffy.style.TaffyStyle;
+import dev.vfyjxf.taffy.tree.Layout;
+import dev.vfyjxf.taffy.tree.NodeId;
+import dev.vfyjxf.taffy.tree.TaffyTree;
+
+public class QuickStart {
+    public static void main(String[] args) {
+        TaffyTree tree = new TaffyTree();
+
+        TaffyStyle item = TaffyStyle.builder().size(100f, 50f).build();
+        NodeId a = tree.newLeaf(item);
+        NodeId b = tree.newLeaf(item);
+
+        TaffyStyle rootStyle = TaffyStyle.builder()
+            .display(TaffyDisplay.FLEX)
+            .gap(0f, 10f)
+            .build();
+        NodeId root = tree.newWithChildren(rootStyle, a, b);
+
+        tree.computeLayout(root, new TaffySize<>(
+            AvailableSpace.definite(800f),
+            AvailableSpace.definite(600f)
+        ));
+
+        Layout lb = tree.getLayout(b);
+        System.out.println("b.x = " + lb.location().x); // 110.0
+    }
+}
+```
 
 ## Laying out a tree
 
@@ -14,9 +74,9 @@ Each box is represented by a node (`NodeId`). Nodes form a tree that stores layo
 - Measured leaf (text/images): `newLeafWithMeasure(style, measureFunc)` or `setMeasureFunc(node, func)`
 - Container node: `newWithChildren(style, ...)`, or assemble via `addChild / setChildren`
 
-> **WARNING**
+> **NOTE**
 >
-> `getChildren(parent)` returns the internal list. Callers must treat it as read-only; change structure via `addChild / setChildren / removeChild`.
+> `getChildren(parent)` returns an unmodifiable snapshot. Change structure via `addChild / insertChildAtIndex / setChildren / removeChild`; `addChild` detaches the child from its previous parent automatically.
 
 ### Running layout
 
@@ -25,12 +85,10 @@ Layout is computed for the whole tree at once:
 - `computeLayout(root, availableSpace)`
 - `availableSpace` describes the space available to the root (typically the viewport/window)
 
-Typical usage: treat the root as a viewport and compute under definite constraints.
-
 ```java
-tree.computeLayout(root, new Size<>(
-  AvailableSpace.definite(viewportWidth),
-  AvailableSpace.definite(viewportHeight)
+tree.computeLayout(root, new TaffySize<>(
+    AvailableSpace.definite(viewportWidth),
+    AvailableSpace.definite(viewportHeight)
 ));
 ```
 
@@ -44,113 +102,94 @@ Results are written back to each node:
 - `Layout.size()`
 - resolved margin/border/padding values
 
-#### Incremental consumption: Yoga-style dirty propagation
+#### Incremental consumption: `hasNewLayout` / `needsVisit`
 
-Taffy-Java uses a Yoga-style dirty propagation system that allows efficient tree traversal:
-
-- `hasNewLayout(node)`: returns `true` if this node was laid out since last acknowledgement
-- `hasDirtyDescendant(node)`: returns `true` if any descendant has a new layout
-- `needsVisit(node)`: returns `true` if this node or any descendant needs attention
+- `hasNewLayout(node)`: this node's layout was written during the latest computation
+- `hasDirtyDescendant(node)`: some descendant has a new layout
+- `needsVisit(node)`: this node or a descendant needs attention
 - `acknowledgeLayout(node)`: mark this node's layout as consumed
-- `acknowledgeSubtree(node)`: mark this node's layout as consumed AND clear dirty descendant flag
-
-> **NOTE**: `hasUnconsumedLayout(node)` is still available but deprecated - use `hasNewLayout(node)` instead.
-
-**Efficient tree walking pattern:**
+- `acknowledgeSubtree(node)`: mark consumed and clear dirty-descendant flags (bottom-up)
 
 ```java
-tree.computeLayout(root, new Size<>(
-  AvailableSpace.definite(viewportWidth),
-  AvailableSpace.definite(viewportHeight)
+tree.computeLayout(root, new TaffySize<>(
+    AvailableSpace.definite(viewportWidth),
+    AvailableSpace.definite(viewportHeight)
 ));
 
-// Start from root and walk only dirty subtrees
 void processLayout(TaffyTree tree, NodeId node) {
-    if (!tree.needsVisit(node)) {
-        return; // Skip this entire subtree - no changes
-    }
-    
-    // Process this node if it has a new layout
+    if (!tree.needsVisit(node)) return;
     if (tree.hasNewLayout(node)) {
-        Layout l = tree.getLayout(node);
-        // ... push l into the renderer (transform/size/clipping/etc.)
+        Layout layout = tree.getLayout(node);
+        // push to the renderer
     }
-    
-    // Recurse to children
     for (NodeId child : tree.getChildren(node)) {
         processLayout(tree, child);
     }
-    
-    // Acknowledge after processing children (bottom-up)
     tree.acknowledgeSubtree(node);
 }
-
-processLayout(tree, root);
 ```
-
-This pattern allows you to:
-1. Skip entire unchanged subtrees (when `needsVisit()` returns false)
-2. Process only nodes with new layouts
-3. Use bottom-up acknowledgement for proper dirty flag clearing
 
 > **NOTE**
 >
-> Unlike a version-based approach, `hasNewLayout()` is set for ALL nodes that are laid out during `computeLayout()`, regardless of whether their layout actually changed. This matches Yoga's behavior and allows reliable tree walking without binding.
-
-> **NOTE**
+> With pixel rounding enabled (the default), `computeLayout` writes the whole subtree, so `hasNewLayout` is true for every node. Disable rounding or compare `Layout` values yourself if you need an exact "changed" signal.
 >
-> `Layout.location()` is commonly interpreted as "child border-box relative to parent border-box". For absolute render coordinates, accumulate locations up the parent chain.
-
-```java
-float absX = 0f, absY = 0f;
-NodeId cur = node;
-while (cur != null) {
-  Layout l = tree.getLayout(cur);
-  absX += l.location().x;
-  absY += l.location().y;
-  cur = tree.getParent(cur);
-}
-```
+> `hasUnconsumedLayout(node)` is deprecated; use `hasNewLayout(node)`.
 
 ## Styling
 
 ### Default styles (important)
 
-`Style` defaults directly affect layout results. In particular:
+`TaffyStyle` defaults directly affect layout results. In particular:
 
-- `display` defaults to `FLEX` (`Display.DEFAULT`)
+- `display` defaults to `FLEX` (`TaffyDisplay.DEFAULT`)
 - `boxSizing` defaults to `BORDER_BOX`
 - `position` defaults to `RELATIVE`, and `inset` defaults to `AUTO`
+- `direction` defaults to `INHERIT`
 
-When block layout (or other behavior) is required, set it explicitly.
+Set `display` explicitly when you need block or grid layout.
+
+### Building styles with the builder
+
+`TaffyStyle` fields are public, so you can `new` one and assign fields directly. For the common properties the builder is shorter:
 
 ```java
-Style rootStyle = new Style();
-rootStyle.display = Display.BLOCK;
+TaffyStyle row = TaffyStyle.builder()
+    .display(TaffyDisplay.FLEX)
+    .size(300f, 200f)
+    .padding(16f)
+    .gap(0f, 8f)
+    .build();
+
+TaffyStyle grid = TaffyStyle.builder()
+    .display(TaffyDisplay.GRID)
+    .gridTemplateColumns(List.of(TrackSizingFunction.fixed(100f), TrackSizingFunction.fixed(100f)))
+    .build();
 ```
+
+The builder covers sizes, spacing, flex and grid properties; everything else can still be assigned directly. `style.toBuilder()` continues from a copy of the current style.
 
 ### Percent representation
 
-`Dimension.percent(x)` / `LengthPercentage.percent(x)` use 0.0 ~ 1.0 fractional percentages.
+`TaffyDimension.percent(x)` / `LengthPercentage.percent(x)` take a 0.0 ~ 1.0 fraction, not 0 ~ 100.
 
 ```java
-// 50%
-Dimension.percent(0.5f);
+TaffyDimension.percent(0.5f); // 50%
 ```
 
-### Mutations: do not make the tree guess
+### Mutations: commit through `setStyle`
 
-`Style` fields are public, but the tree does not automatically detect field-level mutations.
+`setStyle` is the commit boundary: the tree stores a snapshot, so mutating the object you passed afterwards has no effect.
 
-Recommended: after mutating a style, commit it via `setStyle(node, style)` (which also marks dirtiness).
+`getStyle` also returns a copy. Recommended:
 
 ```java
-Style s = tree.getStyle(node);
-s.flexGrow = 1.0f;
-tree.setStyle(node, s);
+TaffyStyle style = tree.getStyle(node).toBuilder()
+    .flexGrow(1.0f)
+    .build();
+tree.setStyle(node, style);
 ```
 
-Call `markDirty(node)` explicitly if a change cannot be expressed via `setStyle(...)`.
+`setStyle(node, null)` throws `NullPointerException`. Use `markDirty(node)` only for changes that cannot go through `setStyle`, such as mutable state inside a measure function.
 
 ### Rounding (pixel grid alignment)
 
@@ -165,32 +204,36 @@ TaffyTree tree = new TaffyTree();
 
 Taffy-Java does not shape or measure text. For content-sized leaves, `MeasureFunc` answers one question: **what intrinsic width/height should this node have under constraints**.
 
+The `known` argument is `Float.NaN` on unknown axes, and the engine still applies final constraints to the returned size.
+
 > **WARNING**
 >
 > `MeasureFunc` should not perform layout (alignment/line breaking/space distribution). It returns a size; placement is handled by the engine.
 
 ## Examples
 
-### Example 1: flex row under viewport constraints
+### Example 1: flex row
 
 ```java
 TaffyTree tree = new TaffyTree();
 
-Style childStyle = new Style();
-childStyle.size = new Size<>(Dimension.length(100f), Dimension.length(50f));
+TaffyStyle childStyle = TaffyStyle.builder()
+    .size(100f, 50f)
+    .build();
 
 NodeId a = tree.newLeaf(childStyle);
 NodeId b = tree.newLeaf(childStyle);
 
-Style rootStyle = new Style();
-rootStyle.display = Display.FLEX;
-rootStyle.flexDirection = FlexDirection.ROW;
-rootStyle.gap = new Size<>(LengthPercentage.length(10f), LengthPercentage.length(0f));
+TaffyStyle rootStyle = TaffyStyle.builder()
+    .display(TaffyDisplay.FLEX)
+    .flexDirection(FlexDirection.ROW)
+    .gap(0f, 10f)
+    .build();
 
 NodeId root = tree.newWithChildren(rootStyle, a, b);
-tree.computeLayout(root, new Size<>(
-  AvailableSpace.definite(800f),
-  AvailableSpace.definite(600f)
+tree.computeLayout(root, new TaffySize<>(
+    AvailableSpace.definite(800f),
+    AvailableSpace.definite(600f)
 ));
 
 Layout la = tree.getLayout(a);
@@ -202,26 +245,27 @@ Layout lb = tree.getLayout(b);
 ```java
 TaffyTree tree = new TaffyTree();
 
-Style rootStyle = new Style();
-rootStyle.display = Display.BLOCK;
-rootStyle.size = new Size<>(Dimension.length(300f), Dimension.length(200f));
+TaffyStyle rootStyle = TaffyStyle.builder()
+    .display(TaffyDisplay.BLOCK)
+    .size(300f, 200f)
+    .build();
 NodeId root = tree.newLeaf(rootStyle);
 
-Style abs = new Style();
-abs.position = Position.ABSOLUTE;
-abs.inset = new Rect<>(
-  LengthPercentageAuto.length(10f),
-  LengthPercentageAuto.AUTO,
-  LengthPercentageAuto.length(20f),
-  LengthPercentageAuto.AUTO
+TaffyStyle abs = new TaffyStyle();
+abs.position = TaffyPosition.ABSOLUTE;
+abs.inset = new TaffyRect<>(
+    LengthPercentageAuto.length(10f),
+    LengthPercentageAuto.AUTO,
+    LengthPercentageAuto.length(20f),
+    LengthPercentageAuto.AUTO
 );
-abs.size = new Size<>(Dimension.length(50f), Dimension.length(40f));
+abs.size = new TaffySize<>(TaffyDimension.length(50f), TaffyDimension.length(40f));
 NodeId child = tree.newLeaf(abs);
 
 tree.setChildren(root, child);
-tree.computeLayout(root, new Size<>(
-  AvailableSpace.definite(300f),
-  AvailableSpace.definite(200f)
+tree.computeLayout(root, new TaffySize<>(
+    AvailableSpace.definite(300f),
+    AvailableSpace.definite(200f)
 ));
 
 Layout lc = tree.getLayout(child);
@@ -231,22 +275,21 @@ Layout lc = tree.getLayout(child);
 
 ```java
 MeasureFunc measureText = (known, space) -> {
-  float w = (!Float.isNaN(known.width)) ? known.width : 100f;
-  float h = (!Float.isNaN(known.height)) ? known.height : 20f;
-  return new FloatSize(w, h);
+    float w = (!Float.isNaN(known.width)) ? known.width : 100f;
+    float h = (!Float.isNaN(known.height)) ? known.height : 20f;
+    return new FloatSize(w, h);
 };
 
 TaffyTree tree = new TaffyTree();
-Style textStyle = new Style();
+TaffyStyle textStyle = TaffyStyle.builder().build();
 NodeId text = tree.newLeafWithMeasure(textStyle, measureText);
 
-Style rootStyle = new Style();
-rootStyle.display = Display.BLOCK;
+TaffyStyle rootStyle = TaffyStyle.builder().display(TaffyDisplay.BLOCK).build();
 NodeId root = tree.newWithChildren(rootStyle, text);
 
-tree.computeLayout(root, new Size<>(
-  AvailableSpace.definite(800f),
-  AvailableSpace.definite(600f)
+tree.computeLayout(root, new TaffySize<>(
+    AvailableSpace.definite(800f),
+    AvailableSpace.definite(600f)
 ));
 Layout lt = tree.getLayout(text);
 ```

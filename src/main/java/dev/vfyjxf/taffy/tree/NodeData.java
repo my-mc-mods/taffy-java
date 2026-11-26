@@ -47,6 +47,9 @@ public class NodeData {
         this.hasDirtyDescendant = false;
     }
     
+    /**
+     * Returns the stored style instance for internal tree use.
+     */
     public TaffyStyle getStyle() {
         return style;
     }

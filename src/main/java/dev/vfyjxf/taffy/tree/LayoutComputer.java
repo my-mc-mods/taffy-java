@@ -38,7 +38,7 @@ public class LayoutComputer {
     public void computeLayout(NodeId root, TaffySize<AvailableSpace> availableSpace) {
         FloatSize knownDimensions = new FloatSize(Float.NaN, Float.NaN);
 
-        TaffyStyle style = tree.getStyle(root);
+        TaffyStyle style = tree.getStyleInternal(root);
 
         // For block nodes, compute known dimensions based on style and available space
         if (style.getDisplay() == TaffyDisplay.BLOCK) {
@@ -216,7 +216,7 @@ public class LayoutComputer {
      * Computes layout without using cache.
      */
     private LayoutOutput computeLayoutUncached(NodeId node, LayoutInput inputs) {
-        TaffyStyle style = tree.getStyle(node);
+        TaffyStyle style = tree.getStyleInternal(node);
         TaffyDisplay display = style.getDisplay();
         int childCount = tree.childCount(node);
 
@@ -653,7 +653,7 @@ public class LayoutComputer {
      * @return The resolved direction (LTR or RTL, never INHERIT)
      */
     public TaffyDirection resolveDirection(NodeId node) {
-        TaffyStyle style = tree.getStyle(node);
+        TaffyStyle style = tree.getStyleInternal(node);
         TaffyDirection direction = style.getDirection();
         
         if (!direction.isInherit()) {
@@ -663,7 +663,7 @@ public class LayoutComputer {
         // Walk up the parent chain to find a non-INHERIT direction
         NodeId parent = tree.getParent(node);
         while (parent != null) {
-            TaffyStyle parentStyle = tree.getStyle(parent);
+            TaffyStyle parentStyle = tree.getStyleInternal(parent);
             TaffyDirection parentDirection = parentStyle.getDirection();
             if (!parentDirection.isInherit()) {
                 return parentDirection;

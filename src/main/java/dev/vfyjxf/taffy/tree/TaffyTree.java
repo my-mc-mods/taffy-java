@@ -119,7 +119,7 @@ public class TaffyTree {
         long id = nodeIdCounter.getAndIncrement();
         NodeId nodeId = new NodeId(id);
         
-        nodes.put(id, new NodeData(style));
+        nodes.put(id, new NodeData(style.copy()));
         children.put(id, new ArrayList<>());
         parents.put(id, null);
         
@@ -133,7 +133,7 @@ public class TaffyTree {
         long id = nodeIdCounter.getAndIncrement();
         NodeId nodeId = new NodeId(id);
         
-        NodeData data = new NodeData(style);
+        NodeData data = new NodeData(style.copy());
         data.setHasContext(true);
         nodes.put(id, data);
         nodeContextData.put(id, measureFunc);
@@ -151,7 +151,7 @@ public class TaffyTree {
 
         long id = nodeIdCounter.getAndIncrement();
         NodeId nodeId = new NodeId(id);
-        nodes.put(id, new NodeData(style));
+        nodes.put(id, new NodeData(style.copy()));
         children.put(id, new ArrayList<>(childNodes.length));
         parents.put(id, null);
 
@@ -498,21 +498,36 @@ public class TaffyTree {
     // === Style Management ===
 
     /**
-     * Sets the style of a node.
+     * Sets the style of a node to a snapshot of the supplied style.
+     * The tree retains its own copy, so subsequent modifications to the original
+     * object have no effect until {@link #setStyle(NodeId, TaffyStyle)} is called again.
+     *
+     * @throws NullPointerException if {@code style} is null
      */
     public void setStyle(NodeId node, TaffyStyle style) {
+        Objects.requireNonNull(style, "style must not be null");
         NodeData data = nodes.get(node.getId());
         if (data == null) {
             throw TaffyException.invalidInputNode(node);
         }
-        data.setStyle(style);
+        data.setStyle(style.copy());
         markDirty(node);
     }
 
     /**
-     * Gets the style of a node.
+     * Gets a copy of the style of a node.
+     * Modifications to the returned copy do not affect the tree; commit them with
+     * {@link #setStyle(NodeId, TaffyStyle)}.
      */
     public TaffyStyle getStyle(NodeId node) {
+        return getStyleInternal(node).copy();
+    }
+
+    /**
+     * Returns the stored style without copying.
+     * Only for internal layout paths whose callers must not modify the style.
+     */
+    TaffyStyle getStyleInternal(NodeId node) {
         NodeData data = nodes.get(node.getId());
         if (data == null) {
             throw TaffyException.invalidInputNode(node);
@@ -838,7 +853,7 @@ public class TaffyTree {
         if (data == null) return "UNKNOWN";
         
         int numChildren = childCount(node);
-        TaffyDisplay display = getStyle(node).getDisplay();
+        TaffyDisplay display = getStyleInternal(node).getDisplay();
         
         if (display == TaffyDisplay.NONE) return "NONE";
         if (numChildren == 0) return "LEAF";
@@ -846,7 +861,7 @@ public class TaffyTree {
         switch (display) {
             case BLOCK: return "BLOCK";
             case FLEX:
-                FlexDirection dir = getStyle(node).getFlexDirection();
+                FlexDirection dir = getStyleInternal(node).getFlexDirection();
                 if (dir == FlexDirection.ROW ||
                     dir == FlexDirection.ROW_REVERSE) {
                     return "FLEX ROW";

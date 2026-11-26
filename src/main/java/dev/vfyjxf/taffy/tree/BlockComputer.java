@@ -254,7 +254,7 @@ public class BlockComputer {
 
         // Layout hidden children
         for (BlockItem item : items) {
-            TaffyStyle childStyle = tree.getStyle(item.nodeId);
+            TaffyStyle childStyle = tree.getStyleInternal(item.nodeId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) {
                 tree.setUnroundedLayout(item.nodeId, Layout.withOrder(item.order));
                 layoutComputer.computeChildLayout(item.nodeId, LayoutInput.hidden());
@@ -299,7 +299,7 @@ public class BlockComputer {
         FloatSize contentSize = FloatSize.zero();
 
         for (NodeId childId : tree.getChildrenInternal(node)) {
-            TaffyStyle childStyle = tree.getStyle(childId);
+            TaffyStyle childStyle = tree.getStyleInternal(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;
 
             Layout childLayout = tree.getUnroundedLayout(childId);
@@ -324,7 +324,7 @@ public class BlockComputer {
 
         int order = 0;
         for (NodeId childId : tree.getChildrenInternal(node)) {
-            TaffyStyle childStyle = tree.getStyle(childId);
+            TaffyStyle childStyle = tree.getStyleInternal(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) {
                 order++;
                 continue;
@@ -657,7 +657,7 @@ public class BlockComputer {
         for (BlockItem item : items) {
             if (item.position != TaffyPosition.ABSOLUTE) continue;
 
-            TaffyStyle childStyle = tree.getStyle(item.nodeId);
+            TaffyStyle childStyle = tree.getStyleInternal(item.nodeId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;
 
             Float aspectRatio = childStyle.getAspectRatio();
