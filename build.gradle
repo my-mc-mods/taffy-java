@@ -6,7 +6,7 @@ plugins {
     id 'com.gradleup.shadow' version '9.2.0'
 }
 
-group = 'dev.vfyjxf'
+group = 'dev.aika'
 version = '1.2.0'
 
 repositories {
@@ -41,7 +41,7 @@ dependencies {
 shadowJar {
     minimize()
 
-    relocate 'it.unimi.dsi.fastutil', 'dev.vfyjxf.taffy.shadow.fastutil'
+    relocate 'it.unimi.dsi.fastutil', 'dev.aika.taffy.shadow.fastutil'
 }
 
 jmh {

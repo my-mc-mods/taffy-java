@@ -23,7 +23,7 @@ repositories {
 }
 
 dependencies {
-    implementation "dev.vfyjxf:taffy:${taffyVersion}"
+    implementation "dev.aika:taffy:${taffyVersion}"
 }
 
 if (taffyAll) {
@@ -33,11 +33,11 @@ if (taffyAll) {
 }
 
 application {
-    mainClass = 'dev.vfyjxf.taffy.consumer.ConsumerSmoke'
+    mainClass = 'dev.aika.taffy.consumer.ConsumerSmoke'
 }
 
 tasks.named('run', JavaExec) {
-    args "dev.vfyjxf:taffy:${taffyVersion}${taffyAll ? ':all' : ''}"
+    args "dev.aika:taffy:${taffyVersion}${taffyAll ? ':all' : ''}"
     doFirst {
         def artifacts = configurations.runtimeClasspath.files
         def expectedJar = "taffy-${taffyVersion}${taffyAll ? '-all' : ''}.jar"

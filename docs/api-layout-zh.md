@@ -9,14 +9,14 @@ Taffy-Java 是一个可嵌入的布局引擎。它不是 UI 框架，也不做�
 Gradle：
 
 ```groovy
-implementation("dev.vfyjxf:taffy:1.2.0")
+implementation("dev.aika:taffy:1.2.0")
 ```
 
 Maven：
 
 ```xml
 <dependency>
-  <groupId>dev.vfyjxf</groupId>
+  <groupId>dev.aika</groupId>
   <artifactId>taffy</artifactId>
   <version>1.2.0</version>
 </dependency>
@@ -25,19 +25,19 @@ Maven：
 如果不想引入 `fastutil` 传递依赖，可以使用把 `fastutil` 重定位进包内的 `all` 分类器：
 
 ```groovy
-implementation("dev.vfyjxf:taffy:1.2.0:all")
+implementation("dev.aika:taffy:1.2.0:all")
 ```
 
 可运行的最小示例（Java 17）：
 
 ```java
-import dev.vfyjxf.taffy.geometry.TaffySize;
-import dev.vfyjxf.taffy.style.AvailableSpace;
-import dev.vfyjxf.taffy.style.TaffyDisplay;
-import dev.vfyjxf.taffy.style.TaffyStyle;
-import dev.vfyjxf.taffy.tree.Layout;
-import dev.vfyjxf.taffy.tree.NodeId;
-import dev.vfyjxf.taffy.tree.TaffyTree;
+import dev.aika.taffy.geometry.TaffySize;
+import dev.aika.taffy.style.AvailableSpace;
+import dev.aika.taffy.style.TaffyDisplay;
+import dev.aika.taffy.style.TaffyStyle;
+import dev.aika.taffy.tree.Layout;
+import dev.aika.taffy.tree.NodeId;
+import dev.aika.taffy.tree.TaffyTree;
 
 public class QuickStart {
     public static void main(String[] args) {

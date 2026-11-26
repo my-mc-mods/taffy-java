@@ -21,7 +21,7 @@ dependencies {
 }
 
 application {
-    mainClass = 'dev.vfyjxf.taffy.gentest.TestGenerator'
+    mainClass = 'dev.aika.taffy.gentest.TestGenerator'
 }
 
 tasks.named('run') {
@@ -38,7 +38,7 @@ tasks.named('run') {
 tasks.register('genWptFixtures', JavaExec) {
     group = 'generate'
     description = 'Generate Java tests from WPT-converted fixture files only'
-    mainClass = 'dev.vfyjxf.taffy.gentest.TestGenerator'
+    mainClass = 'dev.aika.taffy.gentest.TestGenerator'
     classpath = sourceSets.main.runtimeClasspath
     workingDir = rootProject.projectDir.parentFile
     
@@ -55,7 +55,7 @@ tasks.register('genWptFixtures', JavaExec) {
 tasks.register('convertWptToFixtures', JavaExec) {
     group = 'generate'
     description = 'Convert WPT HTML tests to taffy fixture format'
-    mainClass = 'dev.vfyjxf.taffy.gentest.WptToFixtureConverter'
+    mainClass = 'dev.aika.taffy.gentest.WptToFixtureConverter'
     classpath = sourceSets.main.runtimeClasspath
     workingDir = rootProject.projectDir.parentFile
     
@@ -74,7 +74,7 @@ tasks.register('convertWptToFixtures', JavaExec) {
 tasks.register('genWpt', JavaExec) {
     group = 'generate'
     description = 'Generate WPT tests from CSS test suite'
-    mainClass = 'dev.vfyjxf.taffy.gentest.WptTestGenerator'
+    mainClass = 'dev.aika.taffy.gentest.WptTestGenerator'
     classpath = sourceSets.main.runtimeClasspath
     workingDir = rootProject.projectDir.parentFile
     

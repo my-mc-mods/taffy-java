@@ -5,18 +5,18 @@ A pure Java implementation of the [Taffy](https://github.com/DioxusLabs/taffy) U
 ## Install
 
 ```groovy
-implementation("dev.vfyjxf:taffy:1.2.0")
+implementation("dev.aika:taffy:1.2.0")
 ```
 
 ```xml
 <dependency>
-  <groupId>dev.vfyjxf</groupId>
+  <groupId>dev.aika</groupId>
   <artifactId>taffy</artifactId>
   <version>1.2.0</version>
 </dependency>
 ```
 
-Use the `all` classifier (`dev.vfyjxf:taffy:1.2.0:all`) if you do not want the `fastutil` runtime dependency.
+Use the `all` classifier (`dev.aika:taffy:1.2.0:all`) if you do not want the `fastutil` runtime dependency.
 
 ## Quick start
 
