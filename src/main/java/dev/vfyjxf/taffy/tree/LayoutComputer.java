@@ -191,13 +191,14 @@ public class LayoutComputer {
             return computeHiddenLayout(node);
         }
 
+        TaffyDirection direction = resolveDirection(node);
+        MeasureFunc measureFunc = tree.getMeasureFunc(node);
+        if (measureFunc == null) {
+            measureFunc = defaultMeasureFunc;
+        }
+
         // Try cache first
-        LayoutOutput cached = tree.getCacheEntry(
-            node,
-            inputs.knownDimensions(),
-            inputs.availableSpace(),
-            inputs.runMode()
-        );
+        LayoutOutput cached = tree.getCacheEntry(node, inputs, direction, measureFunc);
         if (cached != null) {
             return cached;
         }
@@ -206,13 +207,7 @@ public class LayoutComputer {
         LayoutOutput output = computeLayoutUncached(node, inputs);
 
         // Store in cache
-        tree.storeCacheEntry(
-            node,
-            inputs.knownDimensions(),
-            inputs.availableSpace(),
-            inputs.runMode(),
-            output
-        );
+        tree.storeCacheEntry(node, inputs, direction, measureFunc, output);
 
         return output;
     }
@@ -230,7 +225,7 @@ public class LayoutComputer {
             return computeHiddenLayout(node);
         }
 
-        if (childCount == 0) {
+        if (childCount == 0 && display != TaffyDisplay.GRID) {
             // Leaf node - use measure function
             return computeLeafLayout(node, inputs, style);
         }
@@ -251,7 +246,7 @@ public class LayoutComputer {
         tree.setUnroundedLayout(node, Layout.withOrder(0));
 
         // Process children as hidden
-        List<NodeId> children = tree.getChildren(node);
+        List<NodeId> children = tree.getChildrenInternal(node);
         for (NodeId child : children) {
             computeChildLayout(child, LayoutInput.hidden());
         }
@@ -349,6 +344,13 @@ public class LayoutComputer {
             nodeMinSize = minSize;
         }
 
+        FloatSize finalMinSize = inputs.runMode() == RunMode.PERFORM_LAYOUT && sizingMode == SizingMode.CONTENT_SIZE
+                                   ? maybeAdd(
+                                       Resolve.maybeApplyAspectRatio(
+                                           Resolve.maybeResolveSize(style.getMinSize(), parentSize), aspectRatio),
+                                       boxSizingAdjustment)
+                                   : minSize;
+
         // Check if styles prevent being collapsed through (for margin collapse)
         boolean hasStylesPreventingBeingCollapsedThrough =
             !style.isBlock() ||
@@ -366,9 +368,10 @@ public class LayoutComputer {
         // If both dimensions are known, return early (but ensure size is at least padding+border, WITHOUT scrollbar)
         // Scrollbar gutter reduces content area but doesn't inflate explicit size
         if (!Float.isNaN(styledBasedKnownDimensions.width) && !Float.isNaN(styledBasedKnownDimensions.height)) {
+            FloatSize clampedKnownDimensions = maybeClamp(styledBasedKnownDimensions, finalMinSize, maxSize);
             FloatSize size = new FloatSize(
-                Math.max(styledBasedKnownDimensions.width, paddingBorderSize.width),
-                Math.max(styledBasedKnownDimensions.height, paddingBorderSize.height)
+                Math.max(clampedKnownDimensions.width, paddingBorderSize.width),
+                Math.max(clampedKnownDimensions.height, paddingBorderSize.height)
             );
             // For early return, we need to compute marginsCanCollapseThrough
             // If styles already prevent collapse through, return false immediately
@@ -485,6 +488,10 @@ public class LayoutComputer {
                 width = Math.max(width, aspectWidth);
             }
         }
+
+        // Aspect-ratio derivation must not bypass the final min/max constraints.
+        width = TaffyMath.clamp(width, finalMinSize.width, maxSize.width);
+        height = TaffyMath.clamp(height, finalMinSize.height, maxSize.height);
 
         // Ensure size is at least padding + border (WITHOUT scrollbar)
         // maxSize can constrain node to be smaller than scrollbar gutter

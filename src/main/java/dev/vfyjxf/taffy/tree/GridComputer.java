@@ -909,7 +909,7 @@ public class GridComputer {
             layoutAbsoluteChildren(node, containerSize, border, scrollbarGutterX, scrollbarGutterY, colCounts, rowCounts, colOffsets, rowOffsets, isRtlEmpty);
 
             // Layout hidden children (display: none)
-            List<NodeId> children = tree.getChildren(node);
+            List<NodeId> children = tree.getChildrenInternal(node);
             for (int order = 0; order < children.size(); order++) {
                 NodeId child = children.get(order);
                 if (tree.getStyle(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
@@ -969,7 +969,7 @@ public class GridComputer {
         layoutAbsoluteChildren(node, containerSize, border, scrollbarGutterX, scrollbarGutterY, colCounts, rowCounts, columnOffsets, rowOffsets, isRtl);
 
         // Layout hidden children (display: none)
-        List<NodeId> children = tree.getChildren(node);
+        List<NodeId> children = tree.getChildrenInternal(node);
         for (int order = 0; order < children.size(); order++) {
             NodeId child = children.get(order);
             if (tree.getStyle(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
@@ -1001,7 +1001,7 @@ public class GridComputer {
         TaffyTree tree = layoutComputer.getTree();
         FloatSize contentSize = FloatSize.zero();
 
-        for (NodeId childId : tree.getChildren(node)) {
+        for (NodeId childId : tree.getChildrenInternal(node)) {
             TaffyStyle childStyle = tree.getStyle(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;
 
@@ -1120,7 +1120,7 @@ public class GridComputer {
         namedLineResolver.setExplicitRowCount(explicitRowCount);
 
         int order = 0;
-        for (NodeId childId : tree.getChildren(node)) {
+        for (NodeId childId : tree.getChildrenInternal(node)) {
             TaffyStyle childStyle = tree.getStyle(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) {
                 order++;
@@ -4373,7 +4373,7 @@ public class GridComputer {
         boolean isRtl) {
         TaffyTree tree = layoutComputer.getTree();
 
-        for (NodeId childId : tree.getChildren(node)) {
+        for (NodeId childId : tree.getChildrenInternal(node)) {
             TaffyStyle childStyle = tree.getStyle(childId);
             if (childStyle.getPosition() != TaffyPosition.ABSOLUTE) continue;
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;

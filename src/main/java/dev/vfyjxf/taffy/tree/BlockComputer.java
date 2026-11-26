@@ -250,7 +250,7 @@ public class BlockComputer {
             resolvedBorder.top + scrollbarGutter.top,
             resolvedBorder.bottom + scrollbarGutter.bottom
         );
-        performAbsoluteLayoutOnChildren(items, finalOuterSize, absolutePositionInset);
+        performAbsoluteLayoutOnChildren(items, finalOuterSize, absolutePositionInset, layoutComputer.resolveDirection(node).isRtl());
 
         // Layout hidden children
         for (BlockItem item : items) {
@@ -298,7 +298,7 @@ public class BlockComputer {
         TaffyTree tree = layoutComputer.getTree();
         FloatSize contentSize = FloatSize.zero();
 
-        for (NodeId childId : tree.getChildren(node)) {
+        for (NodeId childId : tree.getChildrenInternal(node)) {
             TaffyStyle childStyle = tree.getStyle(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;
 
@@ -323,7 +323,7 @@ public class BlockComputer {
         List<BlockItem> items = new ArrayList<>();
 
         int order = 0;
-        for (NodeId childId : tree.getChildren(node)) {
+        for (NodeId childId : tree.getChildrenInternal(node)) {
             TaffyStyle childStyle = tree.getStyle(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) {
                 order++;
@@ -647,7 +647,8 @@ public class BlockComputer {
     private void performAbsoluteLayoutOnChildren(
         List<BlockItem> items,
         FloatSize areaSize,
-        FloatRect areaInset) {
+        FloatRect areaInset,
+        boolean isRtl) {
 
         TaffyTree tree = layoutComputer.getTree();
         float areaWidth = areaSize.width - areaInset.left - areaInset.right;
@@ -783,7 +784,7 @@ public class BlockComputer {
             } else if (!Float.isNaN(right)) {
                 x = areaInset.left + areaWidth - finalSize.width - right - resolvedMargin.right;
             } else {
-                x = item.staticPosition.x + resolvedMargin.left;
+                x = item.staticPosition.x + resolvedMargin.left - (isRtl ? finalSize.width : 0f);
             }
 
             float y;

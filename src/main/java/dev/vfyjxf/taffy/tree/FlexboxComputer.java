@@ -215,7 +215,7 @@ public class FlexboxComputer {
                 style.getAlignItems(), jc, isWrapReverse, border, scrollbarGutter);
 
             // Layout hidden children (display: none)
-            List<NodeId> children = tree.getChildren(node);
+            List<NodeId> children = tree.getChildrenInternal(node);
             for (int order = 0; order < children.size(); order++) {
                 NodeId child = children.get(order);
                 if (tree.getStyle(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
@@ -363,7 +363,7 @@ public class FlexboxComputer {
         float firstVerticalBaseline = performFinalLayout(flexLines, node, containerSize, contentBoxInset, gap, style, flexDirection, direction, isWrapReverse);
 
         // Layout hidden children (display: none)
-        List<NodeId> children = tree.getChildren(node);
+        List<NodeId> children = tree.getChildrenInternal(node);
         for (int order = 0; order < children.size(); order++) {
             NodeId child = children.get(order);
             if (tree.getStyle(child).getBoxGenerationMode() == BoxGenerationMode.NONE) {
@@ -387,7 +387,7 @@ public class FlexboxComputer {
         TaffyTree tree = layoutComputer.getTree();
         FloatSize contentSize = FloatSize.zero();
 
-        for (NodeId childId : tree.getChildren(node)) {
+        for (NodeId childId : tree.getChildrenInternal(node)) {
             TaffyStyle childStyle = tree.getStyle(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;
 
@@ -415,7 +415,7 @@ public class FlexboxComputer {
         boolean isRow = flexDirection.isRow();
 
         int order = 0;
-        for (NodeId childId : tree.getChildren(node)) {
+        for (NodeId childId : tree.getChildrenInternal(node)) {
             TaffyStyle childStyle = tree.getStyle(childId);
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE ||
                 childStyle.getPosition() == TaffyPosition.ABSOLUTE) {
@@ -2604,7 +2604,7 @@ public class FlexboxComputer {
         TaffyTree tree = layoutComputer.getTree();
         boolean isRow = flexDirection.isRow();
 
-        for (NodeId childId : tree.getChildren(node)) {
+        for (NodeId childId : tree.getChildrenInternal(node)) {
             TaffyStyle childStyle = tree.getStyle(childId);
             if (childStyle.getPosition() != TaffyPosition.ABSOLUTE) continue;
             if (childStyle.getBoxGenerationMode() == BoxGenerationMode.NONE) continue;

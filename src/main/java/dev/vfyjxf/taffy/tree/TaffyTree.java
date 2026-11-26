@@ -3,6 +3,7 @@ package dev.vfyjxf.taffy.tree;
 import dev.vfyjxf.taffy.geometry.FloatSize;
 import dev.vfyjxf.taffy.geometry.TaffySize;
 import dev.vfyjxf.taffy.style.AvailableSpace;
+import dev.vfyjxf.taffy.style.TaffyDirection;
 import dev.vfyjxf.taffy.style.TaffyDisplay;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.TaffyStyle;
@@ -146,20 +147,20 @@ public class TaffyTree {
      * Creates and adds a new node with children.
      */
     public NodeId newWithChildren(TaffyStyle style, NodeId... childNodes) {
+        validateChildren(null, childNodes);
+
         long id = nodeIdCounter.getAndIncrement();
         NodeId nodeId = new NodeId(id);
-        
         nodes.put(id, new NodeData(style));
-        
-        List<NodeId> childList = new ArrayList<>(childNodes.length);
-        for (NodeId child : childNodes) {
-            parents.put(child.getId(), nodeId);
-            childList.add(child);
-        }
-        
-        children.put(id, childList);
+        children.put(id, new ArrayList<>(childNodes.length));
         parents.put(id, null);
-        
+
+        for (NodeId child : childNodes) {
+            detachFromParent(child);
+            parents.put(child.getId(), nodeId);
+            children.get(id).add(child);
+        }
+
         return nodeId;
     }
 
@@ -195,6 +196,7 @@ public class TaffyTree {
             if (parentChildren != null) {
                 parentChildren.removeIf(n -> n.equals(node));
             }
+            markDirty(parent);
         }
         
         // Remove parent references from this node's children
@@ -247,19 +249,11 @@ public class TaffyTree {
      * Adds a child node under the parent.
      */
     public void addChild(NodeId parent, NodeId child) {
-        long parentKey = parent.getId();
-        long childKey = child.getId();
-        
-        if (!nodes.containsKey(parentKey)) {
+        List<NodeId> parentChildren = children.get(parent.getId());
+        if (parentChildren == null) {
             throw TaffyException.invalidParentNode(parent);
         }
-        if (!nodes.containsKey(childKey)) {
-            throw TaffyException.invalidChildNode(child);
-        }
-        
-        parents.put(childKey, parent);
-        children.get(parentKey).add(child);
-        markDirty(parent);
+        insertChildAtIndex(parent, parentChildren.size(), child);
     }
 
     /**
@@ -274,10 +268,15 @@ public class TaffyTree {
         }
         
         int childCount = parentChildren.size();
-        if (childIndex > childCount) {
+        if (childIndex < 0 || childIndex > childCount) {
             throw TaffyException.childIndexOutOfBounds(parent, childIndex, childCount);
         }
+        validateChild(parent, child);
+        if (parentChildren.contains(child)) {
+            throw TaffyException.invalidChildNode(child);
+        }
         
+        detachFromParent(child);
         parents.put(child.getId(), parent);
         parentChildren.add(childIndex, child);
         markDirty(parent);
@@ -289,26 +288,28 @@ public class TaffyTree {
     public void setChildren(NodeId parent, NodeId... newChildren) {
         long parentKey = parent.getId();
         List<NodeId> parentChildList = children.get(parentKey);
-        
+
         if (parentChildList == null) {
             throw TaffyException.invalidParentNode(parent);
         }
-        
-        // Remove parent reference from current children
-        for (NodeId child : parentChildList) {
-            parents.put(child.getId(), null);
-        }
-        
-        // Set new children
+        validateChildren(parent, newChildren);
+
+        List<NodeId> oldChildren = new ArrayList<>(parentChildList);
+        Set<NodeId> retainedChildren = new HashSet<>(Arrays.asList(newChildren));
+
         for (NodeId child : newChildren) {
-            // Remove from previous parent if any
             NodeId previousParent = parents.get(child.getId());
-            if (previousParent != null) {
-                removeChild(previousParent, child);
+            if (previousParent != null && !previousParent.equals(parent)) {
+                detachFromParent(child);
             }
             parents.put(child.getId(), parent);
         }
-        
+        for (NodeId child : oldChildren) {
+            if (!retainedChildren.contains(child)) {
+                parents.put(child.getId(), null);
+            }
+        }
+
         parentChildList.clear();
         parentChildList.addAll(Arrays.asList(newChildren));
         markDirty(parent);
@@ -348,7 +349,7 @@ public class TaffyTree {
         }
         
         int childCount = parentChildren.size();
-        if (childIndex >= childCount) {
+        if (childIndex < 0 || childIndex >= childCount) {
             throw TaffyException.childIndexOutOfBounds(parent, childIndex, childCount);
         }
         
@@ -371,7 +372,7 @@ public class TaffyTree {
         }
         
         int childCount = parentChildren.size();
-        if (childIndex >= childCount) {
+        if (childIndex < 0 || childIndex >= childCount) {
             throw TaffyException.childIndexOutOfBounds(parent, childIndex, childCount);
         }
         
@@ -384,22 +385,72 @@ public class TaffyTree {
     public NodeId replaceChildAtIndex(NodeId parent, int childIndex, NodeId newChild) {
         long parentKey = parent.getId();
         List<NodeId> parentChildren = children.get(parentKey);
-        
+
         if (parentChildren == null) {
             throw TaffyException.invalidParentNode(parent);
         }
-        
+
         int childCount = parentChildren.size();
-        if (childIndex >= childCount) {
+        if (childIndex < 0 || childIndex >= childCount) {
             throw TaffyException.childIndexOutOfBounds(parent, childIndex, childCount);
         }
-        
+        validateChild(parent, newChild);
+
+        NodeId oldChild = parentChildren.get(childIndex);
+        if (oldChild.equals(newChild)) {
+            return oldChild;
+        }
+        for (int i = 0; i < parentChildren.size(); i++) {
+            if (parentChildren.get(i).equals(newChild)) {
+                throw TaffyException.invalidChildNode(newChild);
+            }
+        }
+
+        detachFromParent(newChild);
         parents.put(newChild.getId(), parent);
-        NodeId oldChild = parentChildren.set(childIndex, newChild);
+        parentChildren.set(childIndex, newChild);
         parents.put(oldChild.getId(), null);
         markDirty(parent);
-        
+
         return oldChild;
+    }
+
+    private void validateChildren(NodeId parent, NodeId... childNodes) {
+        Set<NodeId> uniqueChildren = new HashSet<>();
+        for (NodeId child : childNodes) {
+            validateChild(parent, child);
+            if (!uniqueChildren.add(child)) {
+                throw TaffyException.invalidChildNode(child);
+            }
+        }
+    }
+
+    private void validateChild(NodeId parent, NodeId child) {
+        if (child == null || !nodes.containsKey(child.getId())) {
+            throw TaffyException.invalidChildNode(child);
+        }
+        if (parent != null) {
+            NodeId current = parent;
+            while (current != null) {
+                if (current.equals(child)) {
+                    throw TaffyException.invalidChildNode(child);
+                }
+                current = parents.get(current.getId());
+            }
+        }
+    }
+
+    private void detachFromParent(NodeId child) {
+        NodeId previousParent = parents.get(child.getId());
+        if (previousParent == null) {
+            return;
+        }
+        List<NodeId> previousSiblings = children.get(previousParent.getId());
+        if (previousSiblings != null) {
+            previousSiblings.remove(child);
+        }
+        parents.put(child.getId(), null);
+        markDirty(previousParent);
     }
 
     // === Getters ===
@@ -417,7 +468,9 @@ public class TaffyTree {
      */
     public List<NodeId> getChildren(NodeId parent) {
         List<NodeId> parentChildren = children.get(parent.getId());
-        return parentChildren != null ? parentChildren : Collections.emptyList();
+        return parentChildren != null
+               ? Collections.unmodifiableList(new ArrayList<>(parentChildren))
+               : Collections.emptyList();
     }
 
     /**
@@ -642,6 +695,13 @@ public class TaffyTree {
         return data.getCache().get(knownDimensions, availableSpace, runMode);
     }
 
+    LayoutOutput getCacheEntry(NodeId node, LayoutInput inputs,
+                               TaffyDirection direction, MeasureFunc measureFunc) {
+        NodeData data = nodes.get(node.getId());
+        if (data == null) return null;
+        return data.getCache().get(inputs, direction, measureFunc);
+    }
+
     /**
      * Stores a cache entry for a node.
      */
@@ -651,6 +711,14 @@ public class TaffyTree {
         NodeData data = nodes.get(node.getId());
         if (data != null) {
             data.getCache().store(knownDimensions, availableSpace, runMode, output);
+        }
+    }
+
+    void storeCacheEntry(NodeId node, LayoutInput inputs,
+                         TaffyDirection direction, MeasureFunc measureFunc, LayoutOutput output) {
+        NodeData data = nodes.get(node.getId());
+        if (data != null) {
+            data.getCache().store(inputs, direction, measureFunc, output);
         }
     }
 
@@ -674,15 +742,12 @@ public class TaffyTree {
     }
 
     private void markDirtyRecursive(NodeId node) {
-        NodeData data = nodes.get(node.getId());
-        if (data == null) return;
-        
-        boolean wasAlreadyDirty = data.markDirty();
-        if (!wasAlreadyDirty) {
-            NodeId parent = parents.get(node.getId());
-            if (parent != null) {
-                markDirtyRecursive(parent);
-            }
+        NodeId current = node;
+        while (current != null) {
+            NodeData data = nodes.get(current.getId());
+            if (data == null) return;
+            data.markDirty();
+            current = parents.get(current.getId());
         }
     }
 
@@ -763,7 +828,7 @@ public class TaffyTree {
         System.out.printf("%s[%s] %s%n", indent, getDebugLabel(node), 
             layout != null ? layout.toString() : "no layout");
         
-        for (NodeId child : getChildren(node)) {
+        for (NodeId child : getChildrenInternal(node)) {
             printTreeRecursive(child, depth + 1);
         }
     }
@@ -773,7 +838,7 @@ public class TaffyTree {
         if (data == null) return "UNKNOWN";
         
         int numChildren = childCount(node);
-        TaffyDisplay display = data.getStyle().getDisplay();
+        TaffyDisplay display = getStyle(node).getDisplay();
         
         if (display == TaffyDisplay.NONE) return "NONE";
         if (numChildren == 0) return "LEAF";
@@ -781,7 +846,7 @@ public class TaffyTree {
         switch (display) {
             case BLOCK: return "BLOCK";
             case FLEX:
-                FlexDirection dir = data.getStyle().getFlexDirection();
+                FlexDirection dir = getStyle(node).getFlexDirection();
                 if (dir == FlexDirection.ROW ||
                     dir == FlexDirection.ROW_REVERSE) {
                     return "FLEX ROW";

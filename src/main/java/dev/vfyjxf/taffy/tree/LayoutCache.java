@@ -1,8 +1,11 @@
 package dev.vfyjxf.taffy.tree;
 
 import dev.vfyjxf.taffy.geometry.FloatSize;
+import dev.vfyjxf.taffy.geometry.TaffyLine;
 import dev.vfyjxf.taffy.geometry.TaffySize;
 import dev.vfyjxf.taffy.style.AvailableSpace;
+import dev.vfyjxf.taffy.style.TaffyDirection;
+import dev.vfyjxf.taffy.util.MeasureFunc;
 
 import java.util.Arrays;
 
@@ -13,6 +16,7 @@ import java.util.Arrays;
 public final class LayoutCache {
 
     private static final int CACHE_SIZE = 9;
+    private static final int MAX_ENTRIES_PER_SLOT = 4;
 
     /**
      * Cache entry for final layout
@@ -34,28 +38,33 @@ public final class LayoutCache {
      * A single cache entry
      */
     private static class CacheEntry<T> {
-        FloatSize knownDimensions;
-        TaffySize<AvailableSpace> availableSpace;
+        LayoutInput inputs;
+        TaffyDirection direction;
+        MeasureFunc measureFunc;
         T content;
+        CacheEntry<T> next;
 
-        CacheEntry(FloatSize knownDimensions, TaffySize<AvailableSpace> availableSpace, T content) {
-            this.knownDimensions = knownDimensions;
-            this.availableSpace = availableSpace;
+        CacheEntry(LayoutInput inputs, TaffyDirection direction, MeasureFunc measureFunc, T content) {
+            this.inputs = inputs;
+            this.direction = direction;
+            this.measureFunc = measureFunc;
             this.content = content;
         }
 
-        boolean matches(FloatSize knownDimensions, TaffySize<AvailableSpace> availableSpace) {
-            return sizesEqual(this.knownDimensions, knownDimensions) &&
-                   this.availableSpace.equals(availableSpace);
+        boolean matchesContext(LayoutInput inputs, TaffyDirection direction, MeasureFunc measureFunc) {
+            return this.inputs.sizingMode() == inputs.sizingMode()
+                   && this.inputs.axis() == inputs.axis()
+                   && sizesEqual(this.inputs.parentSize(), inputs.parentSize())
+                   && this.inputs.verticalMarginsAreCollapsible().equals(inputs.verticalMarginsAreCollapsible())
+                   && this.direction == direction
+                   && this.measureFunc == measureFunc;
         }
 
         private static boolean sizesEqual(FloatSize a, FloatSize b) {
             return floatsEqual(a.width, b.width) && floatsEqual(a.height, b.height);
         }
 
-        private static boolean floatsEqual(Float a, Float b) {
-            if (a == null && b == null) return true;
-            if (a == null || b == null) return false;
+        private static boolean floatsEqual(float a, float b) {
             return Float.compare(a, b) == 0;
         }
     }
@@ -99,26 +108,34 @@ public final class LayoutCache {
     }
 
     /**
-     * Try to retrieve a cached result from the cache.
-     * Uses smart matching logic from Rust taffy:
-     * - Matches if known_dimensions match OR if known_dimensions equals the cached computed size
-     * - Matches if known_dimensions is set OR if available_space is roughly equal
+     * Try to retrieve a cached result using the legacy context-free entry point.
      */
     public LayoutOutput get(
         FloatSize knownDimensions,
         TaffySize<AvailableSpace> availableSpace,
         RunMode runMode
     ) {
+        return get(legacyInput(knownDimensions, availableSpace, runMode), TaffyDirection.DEFAULT, null);
+    }
+
+    /**
+     * Try to retrieve a cached result from the cache.
+     */
+    LayoutOutput get(LayoutInput inputs, TaffyDirection direction, MeasureFunc measureFunc) {
         if (isEmpty) return null;
+
+        FloatSize knownDimensions = inputs.knownDimensions();
+        TaffySize<AvailableSpace> availableSpace = inputs.availableSpace();
 
         // Pre-compute known dimension checks once
         float kdWidth = knownDimensions.width;
         float kdHeight = knownDimensions.height;
-        boolean hasKnownWidth = !Float.isNaN(kdWidth);
-        boolean hasKnownHeight = !Float.isNaN(kdHeight);
 
-        if (runMode == RunMode.PERFORM_LAYOUT) {
-            if (finalLayoutEntry != null && matchesEntry(finalLayoutEntry, kdWidth, kdHeight, hasKnownWidth, hasKnownHeight, availableSpace)) {
+        if (inputs.runMode() == RunMode.PERFORM_LAYOUT) {
+            if (finalLayoutEntry != null && matchesEntry(
+                finalLayoutEntry, inputs, direction, measureFunc,
+                kdWidth, kdHeight, availableSpace
+            )) {
                 return finalLayoutEntry.content;
             }
             return null;
@@ -126,41 +143,56 @@ public final class LayoutCache {
 
         // For ComputeSize, check all measure cache entries
         for (int i = 0; i < CACHE_SIZE; i++) {
-            CacheEntry<FloatSize> entry = measureEntries[i];
-            if (entry != null) {
+            for (CacheEntry<FloatSize> entry = measureEntries[i]; entry != null; entry = entry.next) {
                 FloatSize cachedSize = entry.content;
-                if (matchesSizeEntry(entry, cachedSize, kdWidth, kdHeight, hasKnownWidth, hasKnownHeight, availableSpace)) {
+                if (matchesSizeEntry(
+                    entry, cachedSize, inputs, direction, measureFunc,
+                    kdWidth, kdHeight, availableSpace
+                )) {
                     return LayoutOutput.fromOuterSize(cachedSize);
                 }
             }
         }
 
-        // Also check final layout entry for ComputeSize
+        // Also check the final layout entry for ComputeSize
         if (finalLayoutEntry != null) {
             FloatSize cachedSize = finalLayoutEntry.content.size();
-            if (matchesSizeEntry(finalLayoutEntry, cachedSize, kdWidth, kdHeight, hasKnownWidth, hasKnownHeight, availableSpace)) {
+            if (matchesSizeEntry(
+                finalLayoutEntry, cachedSize, inputs, direction, measureFunc,
+                kdWidth, kdHeight, availableSpace
+            )) {
                 return LayoutOutput.fromOuterSize(cachedSize);
             }
         }
 
         return null;
     }
-    
-    private static boolean matchesEntry(CacheEntry<LayoutOutput> entry, float kdWidth, float kdHeight,
-                                        boolean hasKnownWidth, boolean hasKnownHeight, TaffySize<AvailableSpace> availableSpace) {
+
+    private static boolean matchesEntry(
+        CacheEntry<LayoutOutput> entry, LayoutInput inputs,
+        TaffyDirection direction, MeasureFunc measureFunc,
+        float kdWidth, float kdHeight,
+        TaffySize<AvailableSpace> availableSpace
+    ) {
         FloatSize cachedSize = entry.content.size();
-        return (floatEquals(kdWidth, entry.knownDimensions.width) || floatEquals(kdWidth, cachedSize.width))
-            && (floatEquals(kdHeight, entry.knownDimensions.height) || floatEquals(kdHeight, cachedSize.height))
-            && (hasKnownWidth || entry.availableSpace.width.isRoughlyEqual(availableSpace.width))
-            && (hasKnownHeight || entry.availableSpace.height.isRoughlyEqual(availableSpace.height));
+        return entry.matchesContext(inputs, direction, measureFunc)
+            && (floatEquals(kdWidth, entry.inputs.knownDimensions().width) || floatEquals(kdWidth, cachedSize.width))
+            && (floatEquals(kdHeight, entry.inputs.knownDimensions().height) || floatEquals(kdHeight, cachedSize.height))
+            && entry.inputs.availableSpace().width.isRoughlyEqual(availableSpace.width)
+            && entry.inputs.availableSpace().height.isRoughlyEqual(availableSpace.height);
     }
-    
-    private static <T> boolean matchesSizeEntry(CacheEntry<T> entry, FloatSize cachedSize, float kdWidth, float kdHeight,
-                                                boolean hasKnownWidth, boolean hasKnownHeight, TaffySize<AvailableSpace> availableSpace) {
-        return (floatEquals(kdWidth, entry.knownDimensions.width) || floatEquals(kdWidth, cachedSize.width))
-            && (floatEquals(kdHeight, entry.knownDimensions.height) || floatEquals(kdHeight, cachedSize.height))
-            && (hasKnownWidth || entry.availableSpace.width.isRoughlyEqual(availableSpace.width))
-            && (hasKnownHeight || entry.availableSpace.height.isRoughlyEqual(availableSpace.height));
+
+    private static <T> boolean matchesSizeEntry(
+        CacheEntry<T> entry, FloatSize cachedSize, LayoutInput inputs,
+        TaffyDirection direction, MeasureFunc measureFunc,
+        float kdWidth, float kdHeight,
+        TaffySize<AvailableSpace> availableSpace
+    ) {
+        return entry.matchesContext(inputs, direction, measureFunc)
+            && (floatEquals(kdWidth, entry.inputs.knownDimensions().width) || floatEquals(kdWidth, cachedSize.width))
+            && (floatEquals(kdHeight, entry.inputs.knownDimensions().height) || floatEquals(kdHeight, cachedSize.height))
+            && entry.inputs.availableSpace().width.isRoughlyEqual(availableSpace.width)
+            && entry.inputs.availableSpace().height.isRoughlyEqual(availableSpace.height);
     }
 
     /**
@@ -171,7 +203,7 @@ public final class LayoutCache {
     }
 
     /**
-     * Store a computed result in the cache
+     * Store a computed result using the legacy context-free entry point.
      */
     public void store(
         FloatSize knownDimensions,
@@ -179,14 +211,50 @@ public final class LayoutCache {
         RunMode runMode,
         LayoutOutput layoutOutput
     ) {
+        store(legacyInput(knownDimensions, availableSpace, runMode), TaffyDirection.DEFAULT, null, layoutOutput);
+    }
+
+    /**
+     * Store a computed result in the cache
+     */
+    void store(LayoutInput inputs, TaffyDirection direction, MeasureFunc measureFunc, LayoutOutput layoutOutput) {
         isEmpty = false;
 
-        if (runMode == RunMode.PERFORM_LAYOUT) {
-            finalLayoutEntry = new CacheEntry<>(knownDimensions, availableSpace, layoutOutput);
+        if (inputs.runMode() == RunMode.PERFORM_LAYOUT) {
+            finalLayoutEntry = new CacheEntry<>(inputs, direction, measureFunc, layoutOutput);
         } else {
-            int slot = computeCacheSlot(knownDimensions, availableSpace);
-            measureEntries[slot] = new CacheEntry<>(knownDimensions, availableSpace, layoutOutput.size());
+            int slot = computeCacheSlot(inputs.knownDimensions(), inputs.availableSpace());
+            measureEntries[slot] = prepend(
+                measureEntries[slot],
+                new CacheEntry<>(inputs, direction, measureFunc, layoutOutput.size())
+            );
         }
+    }
+
+    private static <T> CacheEntry<T> prepend(CacheEntry<T> head, CacheEntry<T> entry) {
+        entry.next = head;
+        CacheEntry<T> current = entry;
+        for (int i = 1; i < MAX_ENTRIES_PER_SLOT && current.next != null; i++) {
+            current = current.next;
+        }
+        if (current.next != null) {
+            current.next = null;
+        }
+        return entry;
+    }
+
+    private static LayoutInput legacyInput(
+        FloatSize knownDimensions, TaffySize<AvailableSpace> availableSpace, RunMode runMode
+    ) {
+        return new LayoutInput(
+            runMode,
+            SizingMode.INHERENT_SIZE,
+            RequestedAxis.BOTH,
+            knownDimensions,
+            FloatSize.none(),
+            availableSpace,
+            TaffyLine.FALSE
+        );
     }
 
     /**
